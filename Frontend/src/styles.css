@@ -1,0 +1,332 @@
+:root {
+    color-scheme: light dark;
+    --bg: light-dark(#f7f9f9, #10191c);
+    --surface: light-dark(#ffffff, #18252a);
+    --text: light-dark(#17272c, #e4ecec);
+    --muted: light-dark(#53676d, #9bb0b4);
+    --line: light-dark(#d3dedf, #2d3f45);
+    --accent: light-dark(#0b6672, #6cc5cd);
+    --on-accent: light-dark(#ffffff, #0c2024);
+    --user-bg: light-dark(#dcecec, #21434a);
+    --error: light-dark(#a3301c, #ff9d88);
+    --radius: 10px;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 1rem/1.6 "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+}
+
+button,
+textarea {
+    font: inherit;
+    color: inherit;
+}
+
+:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+/* Layout */
+.app {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    height: 100dvh;
+}
+
+.header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    min-height: 3.75rem;
+    padding: 0.5rem 1rem;
+    border-block-end: 1px solid var(--line);
+}
+
+.brand {
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 650;
+    color: var(--accent);
+}
+
+.scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.column {
+    max-width: 46rem;
+    margin-inline: auto;
+    padding: 1.5rem 1rem;
+}
+
+/* Buttons */
+.button {
+    flex: none;
+    padding: 0.45rem 0.95rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+    cursor: pointer;
+}
+
+.button:hover {
+    border-color: var(--accent);
+}
+
+.button-primary {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--on-accent);
+    font-weight: 600;
+}
+
+.button-primary:disabled {
+    opacity: 0.5;
+    cursor: default;
+}
+
+/* Welcome */
+.welcome {
+    padding-block: clamp(1rem, 10vh, 6rem) 1rem;
+}
+
+.welcome h2 {
+    margin: 0 0 0.75rem;
+    font-size: clamp(1.6rem, 5vw, 2.3rem);
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+}
+
+.welcome p {
+    max-width: 34rem;
+    margin: 0 0 1.75rem;
+    color: var(--muted);
+}
+
+.suggestions {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    border-block-start: 1px solid var(--line);
+}
+
+.suggestions button {
+    width: 100%;
+    padding: 0.8rem 0.25rem;
+    border: 0;
+    border-block-end: 1px solid var(--line);
+    background: none;
+    text-align: start;
+    cursor: pointer;
+}
+
+.suggestions button:hover {
+    color: var(--accent);
+}
+
+/* Messages */
+.messages {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+}
+
+.message {
+    scroll-margin-block: 1rem;
+    overflow-wrap: anywhere;
+}
+
+.message-user {
+    align-self: flex-end;
+    max-width: 85%;
+    padding: 0.6rem 0.95rem;
+    border-radius: var(--radius);
+    background: var(--user-bg);
+}
+
+.message-user p {
+    margin: 0;
+    white-space: pre-wrap;
+}
+
+.message-assistant > :first-child {
+    margin-block-start: 0;
+}
+
+.message-assistant > :last-child {
+    margin-block-end: 0;
+}
+
+.message-assistant :is(h1, h2, h3, h4) {
+    margin: 1.5rem 0 0.5rem;
+    font-size: 1.1rem;
+    line-height: 1.35;
+}
+
+.message-assistant :is(ul, ol) {
+    padding-inline-start: 1.4rem;
+}
+
+.message-assistant li + li {
+    margin-block-start: 0.25rem;
+}
+
+.message-assistant a {
+    color: var(--accent);
+}
+
+.message-assistant hr {
+    border: 0;
+    border-block-start: 1px solid var(--line);
+    margin-block: 1.25rem;
+}
+
+.message-assistant blockquote {
+    margin-inline: 0;
+    padding-inline-start: 1rem;
+    border-inline-start: 2px solid var(--line);
+    color: var(--muted);
+}
+
+.message-assistant pre {
+    overflow-x: auto;
+    padding: 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+}
+
+.message-assistant img {
+    max-width: 100%;
+}
+
+.table-wrap {
+    overflow-x: auto;
+    margin-block: 1rem;
+}
+
+.table-wrap table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.94rem;
+    line-height: 1.45;
+}
+
+.table-wrap :is(th, td) {
+    min-width: 8rem;
+    padding: 0.55rem 0.75rem;
+    border-block-end: 1px solid var(--line);
+    text-align: start;
+    vertical-align: top;
+    overflow-wrap: break-word;
+}
+
+/* Status */
+.thinking {
+    margin: 1.5rem 0 0;
+    color: var(--muted);
+}
+
+.dots i {
+    display: inline-block;
+    width: 4px;
+    height: 4px;
+    margin-inline-start: 4px;
+    border-radius: 50%;
+    background: currentColor;
+    animation: pulse 1.2s infinite;
+}
+
+.dots i:nth-child(2) {
+    animation-delay: 0.2s;
+}
+
+.dots i:nth-child(3) {
+    animation-delay: 0.4s;
+}
+
+@keyframes pulse {
+    50% {
+        opacity: 0.2;
+    }
+}
+
+.error {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-block-start: 1.5rem;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--error);
+    border-radius: var(--radius);
+}
+
+.error p {
+    margin: 0;
+    color: var(--error);
+}
+
+/* Composer */
+.footer {
+    padding: 0.5rem 1rem 0.75rem;
+}
+
+.composer {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.5rem;
+    max-width: 46rem;
+    margin-inline: auto;
+    padding: 0.5rem;
+    border: 1px solid var(--line);
+    border-radius: calc(var(--radius) + 4px);
+    background: var(--surface);
+}
+
+.composer:focus-within {
+    border-color: var(--accent);
+}
+
+.composer textarea {
+    flex: 1;
+    min-width: 0;
+    max-height: 11rem;
+    padding: 0.45rem 0.5rem;
+    border: 0;
+    outline: 0;
+    resize: none;
+    background: none;
+}
+
+.composer textarea::placeholder {
+    color: var(--muted);
+    opacity: 1;
+}
+
+.note {
+    margin: 0.5rem 0 0;
+    font-size: 0.8rem;
+    line-height: 1.4;
+    text-align: center;
+    color: var(--muted);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .dots i {
+        animation: none;
+    }
+}
