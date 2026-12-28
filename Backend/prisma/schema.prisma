@@ -1,0 +1,346 @@
+// Database for the North Cyprus Tourism AI Agent (PostgreSQL on Neon).
+// Connection URLs are set in prisma.config.mjs, not here.
+
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["partialIndexes", "postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  extensions = [vector]
+}
+
+// ---------- Enums ----------
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum MessageRole {
+  user
+  assistant
+}
+
+enum ItineraryItemType {
+  VISIT
+  MEAL
+  ACTIVITY
+  REST
+}
+
+enum IndoorOutdoor {
+  INDOOR
+  OUTDOOR
+  BOTH
+}
+
+enum PlaceStatus {
+  OPEN
+  CLOSED
+  UNCONFIRMED
+}
+
+enum TravelOptionType {
+  FLIGHT
+  ACCOMMODATION
+  CAR_RENTAL
+  TRANSPORT
+  ACTIVITY
+}
+
+enum BookingStatus {
+  WAITING_FOR_APPROVAL
+  CONFIRMED
+  FAILED
+  CANCELLED
+}
+
+enum NotificationType {
+  WEATHER
+  REMINDER
+  ITINERARY_CHANGE
+  NEARBY_PLACE
+  TRAVEL_INFORMATION
+}
+
+// ---------- 1. User ----------
+
+model User {
+  id                   String             @id @default(cuid())
+  name                 String
+  email                String             @unique
+  passwordHash         String? // Empty for people who only use Google
+  googleId             String?            @unique // Empty for people who only use a password
+  role                 Role               @default(USER)
+  preferredLanguage    String?
+  enabledNotifications NotificationType[] @default([])
+  createdAt            DateTime           @default(now())
+
+  subscription      Subscription?
+  conversations     Conversation[]
+  trips             Trip[]
+  travelOptions     TravelOption[]
+  bookings          Booking[]
+  pushSubscriptions PushSubscription[]
+  notifications     Notification[]
+  tourismRecords    TourismRecord[] // Records this admin added
+}
+
+// ---------- 2. Subscription ----------
+
+// A user with no row here is on the free plan.
+model Subscription {
+  id                   String   @id @default(cuid())
+  userId               String   @unique
+  stripeCustomerId     String   @unique
+  stripeSubscriptionId String   @unique
+  plan                 String // For example PREMIUM
+  status               String // Stripe's own status, for example active or past_due
+  currentPeriodEnd     DateTime
+  createdAt            DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ---------- 3. Conversation ----------
+
+model Conversation {
+  id        String   @id @default(cuid())
+  userId    String
+  tripId    String? // Empty until there is a trip
+  title     String?
+  createdAt DateTime @default(now())
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  trip     Trip?     @relation(fields: [tripId], references: [id], onDelete: SetNull)
+  messages Message[]
+
+  @@index([userId, createdAt])
+  @@index([tripId])
+}
+
+// ---------- 4. Message ----------
+
+model Message {
+  id             String      @id @default(cuid())
+  conversationId String
+  role           MessageRole
+  content        String
+  language       String?
+  createdAt      DateTime    @default(now())
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+}
+
+// ---------- 5. Trip ----------
+
+// Most fields can start empty: the AI asks only for what is missing.
+model Trip {
+  id                 String    @id @default(cuid())
+  userId             String
+  startDate          DateTime? @db.Date
+  numberOfDays       Int?
+  accommodationName  String?
+  latitude           Float?
+  longitude          Float?
+  budget             Decimal?  @db.Decimal(12, 2)
+  currency           String? // For example TRY, EUR or GBP
+  transportMethod    String?
+  interests          String[]  @default([])
+  dailyStartTime     String?   @db.VarChar(5) // Local time, for example 09:00
+  dailyEndTime       String?   @db.VarChar(5)
+  adults             Int?
+  children           Int?
+  accessibilityNeeds String[]  @default([])
+  createdAt          DateTime  @default(now())
+
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  conversations Conversation[]
+  itineraries   Itinerary[]
+  travelOptions TravelOption[]
+  bookings      Booking[]
+  notifications Notification[]
+
+  @@index([userId])
+}
+
+// ---------- 6. Itinerary ----------
+
+model Itinerary {
+  id           String   @id @default(cuid())
+  tripId       String
+  version      Int
+  isActive     Boolean  @default(false)
+  changeReason String? // For example first plan, bad weather or lower budget
+  createdAt    DateTime @default(now())
+
+  trip  Trip            @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  items ItineraryItem[]
+
+  @@unique([tripId, version])
+  // Only one active version per trip
+  @@unique([tripId], where: { isActive: true }, map: "Itinerary_one_active_per_trip")
+}
+
+// ---------- 7. ItineraryItem ----------
+
+model ItineraryItem {
+  id              String            @id @default(cuid())
+  itineraryId     String
+  tourismRecordId String? // Empty for a rest or free time
+  bookingId       String? // Empty when nothing is booked
+  dayNumber       Int
+  order           Int
+  title           String
+  type            ItineraryItemType
+  startTime       String?           @db.VarChar(5) // Local time, for example 09:00
+  endTime         String?           @db.VarChar(5)
+  estimatedCost   Decimal?          @db.Decimal(12, 2) // In the trip's currency. Empty means unknown
+  travelDistance  Int? // Metres from the previous stop
+  travelTime      Int? // Minutes from the previous stop
+  route           Json? // The line drawn on the map
+  createdAt       DateTime          @default(now())
+
+  itinerary     Itinerary      @relation(fields: [itineraryId], references: [id], onDelete: Cascade)
+  tourismRecord TourismRecord? @relation(fields: [tourismRecordId], references: [id], onDelete: SetNull)
+  booking       Booking?       @relation(fields: [bookingId], references: [id], onDelete: SetNull)
+
+  @@index([itineraryId, dayNumber, order])
+  @@index([tourismRecordId])
+  @@index([bookingId])
+}
+
+// ---------- 8. TourismRecord ----------
+
+// The knowledge base. An empty field means the information is not known yet.
+model TourismRecord {
+  id              String                      @id @default(cuid())
+  name            String
+  category        String
+  description     String?
+  town            String?
+  latitude        Float?
+  longitude       Float?
+  minPrice        Decimal?                    @db.Decimal(12, 2)
+  maxPrice        Decimal?                    @db.Decimal(12, 2)
+  currency        String?
+  priceInfo       String? // For example adult 150 TL, student 50 TL
+  openingHours    String?
+  visitDuration   Int? // Minutes
+  bestTime        String?
+  indoorOutdoor   IndoorOutdoor?
+  accessibility   String?
+  transportInfo   String?
+  planningNotes   String?
+  isLocalBusiness Boolean?
+  isLessVisited   Boolean?
+  eventStart      DateTime? // Only for events
+  eventEnd        DateTime?
+  sources         String[]                    @default([])
+  lastVerifiedAt  DateTime?
+  isVerified      Boolean                     @default(false) // The AI uses only verified records
+  status          PlaceStatus                 @default(UNCONFIRMED)
+  addedById       String
+  // 768 numbers, for the suggested Gemini Embedding 2 model. Prisma Client
+  // can't read or write this type, so use $queryRaw and $executeRaw for it.
+  embedding       Unsupported("vector(768)")?
+  createdAt       DateTime                    @default(now())
+
+  addedBy        User            @relation(fields: [addedById], references: [id], onDelete: Restrict)
+  itineraryItems ItineraryItem[]
+
+  @@index([category])
+  @@index([town])
+  @@index([addedById])
+}
+
+// ---------- 9. TravelOption ----------
+
+model TravelOption {
+  id        String           @id @default(cuid())
+  userId    String
+  tripId    String?
+  type      TravelOptionType
+  provider  String
+  title     String
+  price     Decimal?         @db.Decimal(12, 2) // The price when it was found
+  currency  String?
+  link      String?
+  isSaved   Boolean          @default(false)
+  createdAt DateTime         @default(now())
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  trip    Trip?    @relation(fields: [tripId], references: [id], onDelete: SetNull)
+  booking Booking?
+
+  @@index([userId])
+  @@index([tripId])
+}
+
+// ---------- 10. Booking ----------
+
+// Restrict: a user, trip or travel option with a booking can't be deleted,
+// so payment and ticket details are never lost by accident.
+model Booking {
+  id                 String        @id @default(cuid())
+  userId             String
+  tripId             String
+  travelOptionId     String        @unique
+  date               DateTime      @db.Date
+  status             BookingStatus @default(WAITING_FOR_APPROVAL)
+  price              Decimal       @db.Decimal(12, 2) // The exact price the user approved
+  currency           String
+  approvedAt         DateTime? // Nothing is booked while this is empty
+  paymentId          String? // Card details are never stored
+  confirmationNumber String?
+  ticketUrl          String? // From the provider, never created by the AI
+  createdAt          DateTime      @default(now())
+
+  user           User            @relation(fields: [userId], references: [id], onDelete: Restrict)
+  trip           Trip            @relation(fields: [tripId], references: [id], onDelete: Restrict)
+  travelOption   TravelOption    @relation(fields: [travelOptionId], references: [id], onDelete: Restrict)
+  itineraryItems ItineraryItem[]
+
+  @@index([userId])
+  @@index([tripId, date])
+}
+
+// ---------- 11. PushSubscription ----------
+
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  endpoint  String   @unique
+  keys      Json
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// ---------- 12. Notification ----------
+
+model Notification {
+  id           String           @id @default(cuid())
+  userId       String
+  tripId       String?
+  type         NotificationType
+  title        String
+  body         String
+  scheduledFor DateTime
+  sentAt       DateTime?
+  readAt       DateTime?
+  createdAt    DateTime         @default(now())
+
+  user User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  trip Trip? @relation(fields: [tripId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([tripId])
+  @@index([sentAt, scheduledFor])
+}
