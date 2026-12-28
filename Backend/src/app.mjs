@@ -1,9 +1,14 @@
 
 import express from "express";
 import cors from "cors";
+import cookieParser from "cookie-parser";
 import helmet from "helmet";
 import OpenAI from "openai";
 import dotenv from "dotenv";
+import { env } from "./Config/env.mjs";
+import authRoutes from "./Routes/authRoutes.mjs";
+import userRoutes from "./Routes/userRoutes.mjs";
+import { errorHandler } from "./Middleware/errorHandler.mjs";
 
 dotenv.config();
 
@@ -17,12 +22,14 @@ const groq = new OpenAI({
 
 // Middleware
 app.use(cors({
-    origin: "*"
+    origin: env.clientUrl,
+    credentials: true // Lets the frontend send the login cookie
 }));
 
 app.use(helmet());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+app.use(cookieParser());
 
 // Default Get Route
 app.get("/", (req, res) => {
@@ -30,6 +37,10 @@ app.get("/", (req, res) => {
         message: "Welcome to Northern Cyprus AI Agent API"
     });
 });
+
+// Routes
+app.use("/api/auth", authRoutes);
+app.use("/api/users", userRoutes);
 
 // AI Chat Route
 app.post("/api/chat", async (req, res) => {
@@ -43,13 +54,9 @@ app.post("/api/chat", async (req, res) => {
         }
 
         // Send tourist's message to Groq
-        const completion = await groq.chat.completions.create({
+        const response  = await groq.responses.create({
             model: "openai/gpt-oss-120b",
-
-            messages: [
-                {
-                    role: "system",
-                    content: `
+            instructions : `
                         You are North Cyprus Travel AI,
                         a helpful multilingual tourism assistant.
 
@@ -57,28 +64,22 @@ app.post("/api/chat", async (req, res) => {
                         - Help tourists plan trips in North Cyprus.
                         - Respond in the user's language.
                         - Ask about budget, duration, accommodation
-                          and transportation when necessary.
+                        and transportation when necessary.
                         - Give practical tourism suggestions.
                         - Be friendly and helpful.
 
                         Important:
                         - Never invent opening hours or transport schedules.
                         - Never claim information is verified without
-                          checking a reliable source.
+                        checking a reliable source.
                         - Explain when you do not know something.
                         - Do not invent prices or travel times.
-                    `
-                },
-                {
-                    role: "user",
-                    content: message
-                }
-            ]
+                    `,
+                    input : message 
         });
 
         // Extract AI response
-        const aiReply = completion.choices[0]?.message?.content;
-
+        const aiReply = response.output_text;
         res.status(200).json({
             reply: aiReply || "Sorry, I could not generate a response."
         });
@@ -91,5 +92,8 @@ app.post("/api/chat", async (req, res) => {
         });
     }
 });
+
+// Error handler: must stay after all routes
+app.use(errorHandler);
 
 export default app;
