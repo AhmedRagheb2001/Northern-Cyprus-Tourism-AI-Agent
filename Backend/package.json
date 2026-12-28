@@ -5,13 +5,17 @@
   "main": "server.mjs",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
-    "start": "node src/server.mjs"
+    "start": "node src/server.mjs",
+    "make-admin": "node scripts/makeAdmin.mjs",
+    "import-places": "node scripts/importPlaces.mjs",
+    "embed-places": "node scripts/embedPlaces.mjs"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "module",
   "dependencies": {
+    "@huggingface/transformers": "^4.3.2",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
     "bcryptjs": "^3.0.3",
